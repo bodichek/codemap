@@ -1,0 +1,19 @@
+# =============================================================================
+# codemap - nastroj. V repu je JEN nastroj, nikdy analyzovany kod ani vysledky.
+# =============================================================================
+
+# Pracovni prostory jednotlivych projektu. Obsahuji zrcadlo cizich zdrojaku,
+# docstringy, popisky a hotovou mapu - nic z toho do gitu nastroje nepatri.
+workspaces/
+
+# Ukazatel na naposledy pouzity workspace (lokalni stav).
+.codemap-last
+
+# Lokalni override opravneni Claude Code - generuje `run.py init`
+# a obsahuje absolutni cestu k projektu na tomhle stroji.
+.claude/settings.local.json
+
+# Prostredi
+.venv/
+__pycache__/
+*.pyc

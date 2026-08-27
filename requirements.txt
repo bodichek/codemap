@@ -1,0 +1,9 @@
+# Analyticke nastroje faze 2
+networkx==3.6.1
+radon==6.0.1
+vulture==2.16
+code2flow==2.5.1
+pyan3==2.8.1
+
+# Faze 4 pres API (scripts/describe_api.py). Volitelne - bez klice se nepouzije.
+anthropic>=0.40
