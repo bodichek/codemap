@@ -1,229 +1,244 @@
 # codemap
 
-**Zadáš cestu k adresáři s Python projektem a dostaneš interaktivní mapu jeho kódu.**
+**English · [Čeština](README.cs.md)**
 
-Jeden HTML soubor, který se otevře dvojklikem — bez serveru, bez sítě, bez
-instalace čehokoli u příjemce. Ukazuje, kde kód leží, kdo koho volá, k čemu
-každá funkce slouží a kde jsou slepá místa.
+**Point it at a directory with a Python project and get an interactive map of its code.**
+
+A single HTML file you open by double-clicking — no server, no network, nothing to
+install on the recipient's side. It shows where the code lives, who calls whom,
+what each function is for, and where the blind spots are.
 
 ```
 python run.py install
-python run.py init C:/cesta/k/projektu
+python run.py init /path/to/project
 python run.py all
 python run.py serve
 ```
 
 ---
 
-## K čemu to je
+## What it's for
 
-Přijdeš k cizímu (nebo vlastnímu půl roku starému) projektu o statisících řádků
-a nevíš, kde začít. codemap ti na to odpoví třemi věcmi:
+You arrive at someone else's project — or your own from six months ago — with
+hundreds of thousands of lines and no idea where to start. codemap answers three
+questions:
 
-1. **Kde co je** — strom `app → modul → třída → metoda`, obarvený podle app.
-2. **Co s čím souvisí** — graf volání, URL routy, signály, tasky, dědičnost, FK.
-3. **K čemu to slouží** — jednovětý popisek u každé funkce, včetně toho, *proč*
-   existuje a kdo ji volá. Popisky píše LLM nad kódem a kontextem z grafu.
+1. **Where things are** — an `app → module → class → method` tree, coloured by app.
+2. **What connects to what** — call graph, URL routes, signals, background tasks,
+   inheritance, foreign keys.
+3. **What it's for** — a one-sentence description on every function, including
+   *why* it exists and who calls it. Descriptions are written by an LLM from the
+   source plus the graph context.
 
-Navrch dostaneš **seznam slepých míst**: co je nedosažitelné z žádného vstupního
-bodu, co nikdo nevolá, kde je složitost přes práh a kudy vede tolik cest, že je
-každá změna riskantní.
-
----
-
-## Co uvidíš
-
-### Radiální strom + provázání
-
-Strom ukazuje, **kde** kód leží. Modré obloučky ukazují, **kdo koho volá** —
-svázané přes společné předky, takže je vidět tok napříč app. Boční panel drží
-popisek, signaturu, metriky a klikatelný seznam volajících a volaných.
-
-![Radiální strom s vazbami vybraného uzlu](docs/img/01-radialni-strom.jpg)
-
-### Provázání — okolí jednoho uzlu
-
-Vybraná funkce je uprostřed, **vlevo ti, kdo ji volají**, **vpravo to, co volá
-ona**. Šipky ukazují směr, barva druh vazby, přerušovaná čára zpětnou vazbu.
-Klik na libovolný uzel graf překreslí kolem něj.
-
-![Okolí uzlu se šipkami](docs/img/02-provazani.jpg)
-
-### Pohled po souboru
-
-Celý projekt jako čitelný seznam `soubor → třídy → metody` s popiskem vedle
-každého názvu. Červeně jsou uzly, na které se nedá dostat z žádného vstupního bodu.
-
-![Pohled po souboru s popisky](docs/img/03-pohled-po-souboru.jpg)
-
-*(Snímky jsou z mapy Django projektu se 100 000 řádky a 3 646 uzly, 100 % popsáno.)*
+On top of that you get a **list of blind spots**: what is unreachable from any
+entry point, what nobody calls, where complexity crosses the threshold, and which
+nodes carry so much traffic that any change there is risky.
 
 ---
 
-## Jak to funguje
+## What you get
 
-| fáze | co dělá | čím |
+### Radial tree with call arcs
+
+The tree shows **where** the code lives. The blue arcs show **who calls whom** —
+bundled through common ancestors, so the flow across apps stays readable. The side
+panel holds the description, signature, metrics, and a clickable list of callers
+and callees.
+
+![Radial tree with the selected node's connections](docs/img/01-radialni-strom.jpg)
+
+### Neighbourhood of a single node
+
+The selected function sits in the middle, **callers on the left**, **callees on
+the right**. Arrows show direction, colour shows the kind of relation, a dashed
+line means a back edge. Clicking any node re-centres the graph on it.
+
+![Node neighbourhood with directed arrows](docs/img/02-provazani.jpg)
+
+### File view
+
+The whole project as a readable `file → classes → methods` list with the
+description next to each name. Red marks nodes unreachable from any entry point.
+
+![File view with descriptions](docs/img/03-pohled-po-souboru.jpg)
+
+*(Screenshots come from a Django project of 100,000 lines and 3,646 nodes,
+100% described. The interface is in Czech — see Known limitations.)*
+
+---
+
+## How it works
+
+| phase | what it does | using |
 |---|---|---|
-| 0 orientace | najde app/balíčky, vstupní body, stack, nápadnosti | `ast` + filesystem |
-| 2 analýza | složitost, mrtvý kód, graf volání | radon, vulture, pyan3, code2flow |
-| 3 graf | jednotný graf uzlů a hran, slepá místa, komunity | networkx |
-| 4 popisky | `what` / `why` / `notes` ke každému uzlu | LLM (dvě cesty, viz níže) |
-| 5 mapa | `output/codemap.html` | D3 v7, vše inline |
-| 6 předání | `ARCHITECTURE.md`, `BLIND_SPOTS.md`, `COVERAGE.md` | |
+| 0 orient | finds apps/packages, entry points, stack, oddities | `ast` + filesystem |
+| 2 analyse | complexity, dead code, call graph | radon, vulture, pyan3, code2flow |
+| 3 graph | one unified graph, blind spots, communities | networkx |
+| 4 describe | `what` / `why` / `notes` per node | LLM (two routes, see below) |
+| 5 map | `output/codemap.html` | D3 v7, everything inlined |
+| 6 handover | `ARCHITECTURE.md`, `BLIND_SPOTS.md`, `COVERAGE.md` | |
 
-**Analyzovaný projekt se pouze čte.** Nikdy se do něj nezapisuje a nikdy se
-nespouští jeho kód — všechno je statická analýza přes `ast`. `run.py init` navíc
-zapíše do `.claude/settings.local.json` zámek, který zápis zakáže i agentovi.
+**The analysed project is only ever read.** Nothing is written to it and its code
+is never executed — everything is static analysis through `ast`. `run.py init`
+additionally writes a lock into `.claude/settings.local.json` that forbids writes
+even to an agent.
 
-### Kontrola úplnosti
+### Completeness check
 
-`check_coverage.py` projde projekt **nezávisle** přes `ast` a porovná počet
-definic v kódu s počtem uzlů v grafu. Když se to nerovná, řekne to. Na obou
-testovacích projektech vychází odchylka **0,00 %** — mapa tedy nic nevynechává.
+`check_coverage.py` walks the project **independently** through `ast` and compares
+the number of definitions in the code against the number of nodes in the graph.
+If they differ, it says so. On both test projects the deviation is **0.00%** — the
+map leaves nothing out.
 
 ---
 
-## Nástroj a analýza jsou oddělené
+## Tool and analysis are separate
 
 ```
-codemap/                     ← tenhle repozitář, jen se z něj čte
+codemap/                     ← this repository, only ever read from
 ├── run.py
 ├── scripts/
 ├── templates/
 ├── vendor/d3.v7.min.js
-└── workspaces/              ← v .gitignore
-    ├── muj-projekt/
+└── workspaces/              ← gitignored
+    ├── my-project/
     │   ├── codemap.toml
-    │   ├── data/            zrcadlo zdrojáků, graf, popisky
+    │   ├── data/            source mirror, graph, descriptions
     │   ├── docs/
     │   └── output/codemap.html
-    └── jiny-projekt/
+    └── other-project/
 ```
 
-Jeden nástroj obslouží libovolně mnoho projektů vedle sebe a **v gitu nástroje
-nikdy neskončí ani řádka analyzovaného kódu**.
+One installation handles any number of projects side by side, and **not a single
+line of analysed code ever ends up in the tool's git history**.
 
-Výběr prostoru: `--ws <jméno>`, proměnná `CODEMAP_WS`, jinak naposledy použitý.
-`python run.py list` vypíše všechny.
+Choosing a workspace: `--ws <name>`, the `CODEMAP_WS` variable, or the last one
+used. `python run.py list` shows them all.
 
 ---
 
-## Fáze 4 — popisky
+## Phase 4 — descriptions
 
-Graf řekne, *co na co ukazuje*. Popisky říkají, *k čemu to je*. Jsou dvě cesty
-a liší se o řád v ceně.
+The graph tells you *what points at what*. Descriptions tell you *what it's for*.
+There are two routes and they differ by an order of magnitude in cost.
 
-### a) Přímo přes API — doporučeno
+### a) Straight through the API — recommended
 
-Jeden soubor = jeden request. Kontext neroste, protože žádná konverzace není.
+One file, one request. Context never grows, because there is no conversation.
 
 ```
-python run.py estimate                     # kolik to bude stát; nic se nevolá
-python run.py describe-api --batch         # Batch API, -50 %
+python run.py estimate                     # what it will cost; calls nothing
+python run.py describe-api --batch         # Batch API, -50%
 python run.py describe-api --batch-collect
-python run.py describe-api --pass2         # druhý průchod na nejisté uzly
+python run.py describe-api --pass2         # second pass over uncertain nodes
 python run.py merge && python run.py build
 ```
 
-Potřebuje `ANTHROPIC_API_KEY` (nebo přihlášený profil). Výchozí model
-`claude-opus-5`, přepíná se `--model claude-sonnet-5`.
+Needs `ANTHROPIC_API_KEY` (or a logged-in profile). Default model is
+`claude-opus-5`; switch with `--model claude-sonnet-5`.
 
-Naměřeno na Django projektu se 100 000 řádky a 3 646 uzly:
+Measured on a Django project of 100,000 lines and 3,646 nodes:
 
-| | tokenů | Sonnet 5 | + Batch API |
+| | tokens | Sonnet 5 | + Batch API |
 |---|---:|---:|---:|
-| přes agenta se sadou nástrojů | 302 534 458 | $144–165 | — |
-| `describe-api` | **3 263 696** | **$17,25** | **$8,62** |
+| through an agent with a tool set | 302,534,458 | $144–165 | — |
+| `describe-api` | **3,263,696** | **$17.25** | **$8.62** |
 
-Rozdíl nedělá úloha, ale režie. Agentní harness posílá ~36 000 tokenů systémového
-promptu při **každém** volání a kontext sezení roste s každým přečteným souborem —
-u nejdražší dávky z 36 k na 226 k tokenů napříč 77 kroky. Popisování ale není
-agentická úloha; je to hromadná transformace `soubor → JSON`, kterou graf plně
-specifikuje.
+The difference is not the task, it's the overhead. An agent harness re-sends
+~36,000 tokens of system prompt on **every** call, and the session context grows
+with every file read — on the most expensive batch, from 36k to 226k tokens across
+77 steps. But describing code is not an agentic task; it is a bulk
+`file → JSON` transformation that the graph already fully specifies.
 
-**Jak se drží kvalita, když model nemůže grepovat**
+**How quality holds up without the model being able to grep**
 
-1. Dostane deterministicky to, co by hledal — volající, volané, flagy, složitost,
-   druh vstupního bodu. Vše z grafu, ne z odhadu.
-2. Soubory jdou v **topologickém pořadí** (kondenzace komponent silné souvislosti),
-   takže při popisu volajícího už existují popisky volaných a vkládají se do promptu.
-3. **Strukturovaný výstup** — JSON je platný vždy, odpadá kolečko zápis + opravy.
-4. `--pass2` pustí druhý průchod jen na uzly s `medium`/`low` confidence.
-5. Soubory nad ~14 k tokenů se dělí po definicích první úrovně, ne po řádcích.
+1. It is handed deterministically what it would have gone looking for — callers,
+   callees, flags, complexity, entry-point kind. All from the graph, not guessed.
+2. Files are processed in **topological order** (condensation of strongly
+   connected components), so when describing a caller the callees are already
+   described and their descriptions go into the prompt.
+3. **Structured output** — the JSON is always valid, which removes the
+   write-then-fix loop.
+4. `--pass2` runs a second pass over `medium`/`low` confidence nodes only.
+5. Files over ~14k tokens are split along top-level definitions, not by line count.
 
-### b) Subagentem v Claude Code
+### b) Through a subagent in Claude Code
 
 ```
-python run.py describe                # co zbývá
-python run.py describe-brief <BATCH>  # zadání pro agenta (uzly + zdroják)
-python run.py verify <BATCH>          # kontrola
+python run.py describe                # what is left
+python run.py describe-brief <BATCH>  # brief for the agent (nodes + source)
+python run.py verify <BATCH>          # check
 ```
 
-Zadání se vygeneruje do `workspaces/<jméno>/docs/AGENT_BRIEF.md`. Brief obsahuje
-i zdrojáky, takže agent nemusí soubory číst zvlášť.
+The brief is generated into `workspaces/<name>/docs/AGENT_BRIEF.md` and includes
+the source, so the agent doesn't have to read files separately.
 
 ---
 
-## Ovládání mapy
+## Using the map
 
-- **Pohledy**: radiální strom od vstupního bodu / force-directed po app /
-  provázání — okolí uzlu / pohled po souboru.
-- **Vstupní bod**: přepínač se seskupenými kategoriemi. Dosažitelnost se počítá
-  v prohlížeči, takže funguje pro libovolný uzel.
-- **Filtry**: podle app, podle slepých míst, jen nepopsané.
-- **Druhy vazeb**: `volá`, `URL route`, `odkazuje`, `importuje`, `dědí`, `admin`,
-  `FK`, `task`, `signal`, `middleware` — dají se vypínat.
-- **Tvar** = typ uzlu, **barva okraje** = app, **barva výplně** = slepé místo,
-  **čárkovaný okraj** = zatím bez popisku.
-- **Export** aktuálního pohledu do SVG.
+- **Views**: radial tree from an entry point / force-directed by app /
+  node neighbourhood / file view.
+- **Entry point**: a picker grouped by category. Reachability is computed in the
+  browser, so it works for any node.
+- **Filters**: by app, by blind spot, undescribed only.
+- **Relation kinds**: `calls`, `route`, `ref`, `imports`, `inherits`, `admin`,
+  `fk`, `task`, `signal`, `middleware` — each can be toggled off.
+- **Shape** = node type, **border colour** = app, **fill colour** = blind spot,
+  **dashed border** = not described yet.
+- **Export** the current view to SVG.
 
-### Slepá místa
+### Blind spots
 
-| flag | co znamená |
+| flag | meaning |
 |---|---|
-| `unreachable` | nedosažitelné z žádného vstupního bodu |
-| `orphan` | žádná hrana dovnitř ani ven |
-| `dead_vulture` | vulture to označil za nepoužité |
-| `god_node` | stupeň v horních 2 % — tudy vede všechno |
-| `high_complexity` | cyklomatická složitost ≥ 15 |
-| `cross_app_tangle` | modul má hrany do ≥ 4 jiných app |
-| `orphan_model` | Django model bez FK a bez použití ve view |
-| `low_confidence_edges` | statická analýza si u vazeb není jistá |
+| `unreachable` | not reachable from any entry point |
+| `orphan` | no edge in or out |
+| `dead_vulture` | vulture flagged it as unused |
+| `god_node` | degree in the top 2% — everything flows through it |
+| `high_complexity` | cyclomatic complexity ≥ 15 |
+| `cross_app_tangle` | module has edges into ≥ 4 other apps |
+| `orphan_model` | Django model with no FK and no use in a view |
+| `low_confidence_edges` | static analysis is unsure about the edges |
 
 ---
 
-## Na čem to funguje
+## What it runs on
 
-Testováno na dvou koncích spektra:
+Tested at both ends of the spectrum:
 
-| projekt | výsledek | úplnost |
+| project | result | completeness |
 |---|---|---|
-| Django, 398 souborů, 98 746 řádků, 15 app | 3 588 uzlů, 12 506 hran, 817 vstupních bodů | 0,00 % |
-| plain Python bez balíčků, 20 souborů, 6 540 řádků | 199 uzlů, 568 hran, 38 vstupních bodů | 0,00 % |
+| Django, 398 files, 98,746 lines, 15 apps | 3,588 nodes, 12,506 edges, 817 entry points | 0.00% |
+| plain Python, no packages, 20 files, 6,540 lines | 199 nodes, 568 edges, 38 entry points | 0.00% |
 
-Django pozná podle `INSTALLED_APPS` a rozdělí kód po app. Když settings nenajde,
-bere balíčky první úrovně; když projekt balíčky nemá, seskupí podle adresářů.
+Django is recognised through `INSTALLED_APPS` and the code is split per app. If no
+settings are found, top-level packages are used; if the project has no packages,
+grouping falls back to directories.
 
-Mimo Django se vstupní body hledají obecně: `if __name__ == "__main__"` (a hlavně
-to, **co se pod ním volá**), `[project.scripts]` a `[tool.poetry.scripts]`,
-`@click.command` / `@app.command`, `@app.get` / `@app.route` (Flask, FastAPI).
-Bez toho by byl u ne-Django projektu celý kód označený jako nedosažitelný.
+Outside Django, entry points are found generically: `if __name__ == "__main__"`
+(and, more importantly, **whatever it calls**), `[project.scripts]` and
+`[tool.poetry.scripts]`, `@click.command` / `@app.command`, `@app.get` /
+`@app.route` (Flask, FastAPI). Without those, a non-Django project would have all
+of its code marked unreachable.
 
-Stack se **detekuje**, nepředpokládá — z `pyproject.toml` / `requirements.txt` /
-`Pipfile` a z reálných importů v AST.
+The stack is **detected, not assumed** — from `pyproject.toml` /
+`requirements.txt` / `Pipfile` and from the actual imports in the AST.
 
-## Požadavky
+## Requirements
 
-Python 3.11+. Nic dalšího — `run.py install` si založí vlastní `.venv` a nikdy
-nesáhne do prostředí analyzovaného projektu.
+Python 3.11+. Nothing else — `run.py install` creates its own `.venv` and never
+touches the analysed project's environment.
 
-## Známá omezení
+## Known limitations
 
-- `code2flow` na některém kódu padá (`AssertionError` v jeho parseru) — pak se
-  přeskočí a graf stojí na vlastním AST extraktoru a pyan3.
-- Bez `graphviz` (`dot`) se přeskočí rendery `.dot`; mapa to nepotřebuje.
-- Hrany `calls` rozlišené podle jména jsou heuristika. Uzly, kde si tím extraktor
-  není jistý, dostanou flag `low_confidence_edges`.
-- Popisky jsou interpretace, ne fakt. Každý nese `confidence` a nejasné případy
-  jsou označené `unclear_purpose`.
-- Rozhraní a dokumenty jsou česky.
+- `code2flow` crashes on some code (`AssertionError` in its parser) — it is then
+  skipped and the graph rests on the built-in AST extractor and pyan3.
+- Without `graphviz` (`dot`), `.dot` rendering is skipped; the map doesn't need it.
+- `calls` edges resolved by name are a heuristic. Nodes where the extractor is
+  unsure get the `low_confidence_edges` flag.
+- Descriptions are interpretation, not fact. Each carries a `confidence` and
+  unclear cases are tagged `unclear_purpose`.
+- **The interface and the generated documents are in Czech.** The code, CLI flags
+  and this README are in English; the map's labels and the LLM-written
+  descriptions are not.
