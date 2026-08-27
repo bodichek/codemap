@@ -230,3 +230,7 @@ nesáhne do prostředí analyzovaného projektu.
   jsou označené `unclear_purpose`.
 - **Rozhraní a generované dokumenty jsou česky.** Kód, přepínače CLI
   a anglický README jsou anglicky; popisky v mapě nikoliv.
+
+## Licence
+
+MIT — viz [LICENSE](LICENSE).

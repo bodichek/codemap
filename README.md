@@ -242,3 +242,7 @@ touches the analysed project's environment.
 - **The interface and the generated documents are in Czech.** The code, CLI flags
   and this README are in English; the map's labels and the LLM-written
   descriptions are not.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
